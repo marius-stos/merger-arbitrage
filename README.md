@@ -43,7 +43,8 @@ Holding period: ~3 months  →  annualised ≈ 16%
 
 | File | Description |
 |------|-------------|
-| `deal_scraper.py` | Full pipeline: EDGAR scrape → price enrich → risk flags → portfolio sizing |
+| `deal_scraper.py` | Full pipeline: EDGAR scrape → price enrich → EV calculation → portfolio sizing |
+| `dashboard.py` | Real-time Dash dashboard — deal table, EV distribution, spread vs p(close) scatter |
 
 ---
 
