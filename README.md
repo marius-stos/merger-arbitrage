@@ -1,0 +1,73 @@
+# Merger Arbitrage Strategy
+
+Systematic event-driven strategy that detects M&A deals via SEC EDGAR filings, computes the spread between market price and announced offer price, and sizes positions based on risk-adjusted return.
+
+---
+
+## How it works
+
+When an acquisition is announced, the target stock trades at a discount to the offer price — the market charges a **deal risk premium**. This strategy systematically buys that discount and collects it at deal close.
+
+```
+Offer price:   $40.00
+Market price:  $38.50  →  spread = 3.9%
+Holding period: ~3 months  →  annualised ≈ 16%
+```
+
+---
+
+## Pipeline
+
+1. **Scrape SEC EDGAR** daily for SC TO-T (tender offers) and DEFM14A (merger proxies)
+2. **Extract offer price** from filing text using regex patterns
+3. **Fetch live market prices** via yfinance
+4. **Compute spread** and annualised return per deal
+5. **Flag risks**: antitrust, hostile bid, financing condition, CFIUS
+6. **Size portfolio**: max 8% per deal, 10–15 simultaneous positions
+
+---
+
+## Risk management
+
+| Rule | Detail |
+|------|--------|
+| Max per deal | 8% of capital |
+| Min positions | 10 simultaneous deals |
+| Stop-loss | -8% per position |
+| Avoid | Hostile bids, high-spread deals (>12% = market pricing break risk) |
+| Deal types | Cash deals only to start (fixed spread) |
+
+---
+
+## Files
+
+| File | Description |
+|------|-------------|
+| `deal_scraper.py` | Full pipeline: EDGAR scrape → price enrich → risk flags → portfolio sizing |
+
+---
+
+## Setup
+
+```bash
+pip install requests yfinance pandas numpy
+```
+
+**Scan deals:**
+```bash
+python3 deal_scraper.py --days 60 --capital 100000
+```
+
+**Output:** `output/deals.json` with all active deals, spreads, annualised returns and risk flags.
+
+---
+
+## Expected returns
+
+| Metric | Value |
+|--------|-------|
+| Avg deal spread | 2–5% per deal |
+| Annualised (diversified) | 7–12% |
+| Sharpe | ~1.0 |
+| Market beta | ~0.0 (deals close independently of market) |
+| Main risk | Deal break (-15 to -30% on position) |

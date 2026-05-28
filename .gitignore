@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.Python
+
+# Data & cache
+output/price_cache.parquet
+output/merger_cache/
+output/edgar_cache/
+output/*.parquet
+
+# Keep output JSON
+!output/deals.json
+
+# Secrets
+.env
+
+# OS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.swp
