@@ -10,8 +10,12 @@ output/merger_cache/
 output/edgar_cache/
 output/*.parquet
 
-# Keep output JSON
+# Runtime paper-trading state (user-specific, not part of the repo)
+output/positions.json
+
+# Keep output JSON (small, lets the dashboard render on clone)
 !output/deals.json
+!output/alerts.json
 
 # Secrets
 .env

@@ -21,7 +21,8 @@ import dash_bootstrap_components as dbc
 
 from deal_scraper import build_portfolio
 
-DEALS_FILE = Path("output") / "deals.json"
+DEALS_FILE  = Path("output") / "deals.json"
+ALERTS_FILE = Path("output") / "alerts.json"
 
 # ── Palette ───────────────────────────────────────────────────────────────────
 BG     = "#0d1117"
@@ -55,6 +56,76 @@ def load_deals() -> list[dict]:
         return json.loads(DEALS_FILE.read_text())
     except Exception:
         return []
+
+
+def load_alerts() -> dict:
+    if not ALERTS_FILE.exists():
+        return {}
+    try:
+        return json.loads(ALERTS_FILE.read_text())
+    except Exception:
+        return {}
+
+
+_ACTION_STYLE = {
+    "BUY":   (GREEN,  "🟢"),
+    "SELL":  (RED,    "🔴"),
+    "WATCH": (AMBER,  "🟡"),
+    "HOLD":  (GREY,   "⚪"),
+}
+
+
+def build_signals_section(alerts: dict):
+    """Render the actionable BUY/SELL/WATCH/HOLD signal feed."""
+    if not alerts:
+        return html.P("Run `python3 signals.py` to generate buy/sell alerts.",
+                      style={"color": GREY, "fontStyle": "italic"})
+
+    summary = dbc.Row([
+        kpi("🟢 Buy",   str(alerts.get("n_buy", 0)),   GREEN),
+        kpi("🔴 Sell",  str(alerts.get("n_sell", 0)),  RED),
+        kpi("🟡 Watch", str(alerts.get("n_watch", 0)), AMBER),
+        kpi("⚪ Hold",  str(alerts.get("n_hold", 0)),  GREY),
+        kpi("Open Positions", str(alerts.get("n_open_positions", 0)), WHITE),
+    ], className="mb-3")
+
+    items = alerts.get("alerts", [])
+    if not items:
+        body = html.P(
+            f"Scanned {alerts.get('n_deals_scanned', 0)} deals "
+            f"({alerts.get('n_active', 0)} active, {alerts.get('n_positive_ev', 0)} positive-EV) — "
+            "no deal clears the entry filters and no position is open. "
+            "Current spreads are too tight to beat break risk → stay flat.",
+            style={"color": GREY, "fontStyle": "italic", "padding": "8px 4px"})
+        return html.Div([summary, body])
+
+    rows = []
+    for a in items:
+        color, icon = _ACTION_STYLE.get(a["action"], (WHITE, "•"))
+        extra = ""
+        if a["action"] == "BUY" and a.get("notional") is not None:
+            extra = f"size {a.get('size_pct', 0):.0f}%  (${a['notional']:,.0f})"
+        elif a["action"] == "SELL" and a.get("pnl_pct") is not None:
+            pnl_c = GREEN if a["pnl_pct"] >= 0 else RED
+            extra = html.Span(f"P&L {a['pnl_pct']:+.1f}%", style={"color": pnl_c, "fontWeight": 700})
+        rows.append(html.Tr([
+            html.Td(f"{icon} {a['action']}", style={"color": color, "fontWeight": 700, "padding": "5px 10px"}),
+            html.Td(a.get("ticker", ""), style={"fontWeight": 700, "color": WHITE, "padding": "5px 10px"}),
+            html.Td(a.get("target_name", "")[:30], style={"color": GREY, "fontSize": "0.8rem", "padding": "5px 10px"}),
+            html.Td(a.get("reason", ""), style={"color": WHITE, "fontSize": "0.82rem", "padding": "5px 10px"}),
+            html.Td(extra, style={"padding": "5px 10px", "whiteSpace": "nowrap"}),
+        ]))
+
+    table = dbc.Table(
+        [html.Thead(html.Tr([html.Th(h, style={"color": GREY, "fontSize": "0.72rem", "padding": "5px 10px"})
+                             for h in ["Signal", "Ticker", "Target", "Reason", ""]])),
+         html.Tbody(rows)],
+        bordered=False, hover=True, size="sm",
+        style={"color": WHITE, "marginBottom": 0},
+    )
+    card = dbc.Card(dbc.CardBody(table, style={"padding": 8}),
+                    style={"background": CARD, "border": f"1px solid {BORDER}"})
+    return html.Div([summary, card])
 
 
 def kpi(label: str, value: str, color: str = WHITE, subtitle: str = "") -> dbc.Col:
@@ -166,6 +237,14 @@ app.layout = dbc.Container(fluid=True,
         # KPI strip
         dbc.Row(id="kpi-row", className="mb-3"),
 
+        # ── Actionable signal feed (BUY / SELL / WATCH / HOLD) ──────────────
+        dbc.Row([
+            dbc.Col(html.H5("📍 Today's Signals — Buy / Sell Alerts",
+                            style={"color": WHITE, "fontWeight": 700, "marginBottom": 12})),
+        ]),
+        dbc.Row([dbc.Col(html.Div(id="signals-section"))], className="mb-4"),
+        html.Hr(style={"borderColor": BORDER, "margin": "8px 0 20px"}),
+
         # Charts row
         dbc.Row([
             dbc.Col(dcc.Graph(id="fig-ev-dist",  config={"displayModeBar": False}), md=4),
@@ -188,6 +267,7 @@ app.layout = dbc.Container(fluid=True,
 
 @app.callback(
     Output("kpi-row",          "children"),
+    Output("signals-section",  "children"),
     Output("fig-ev-dist",      "figure"),
     Output("fig-spread",       "figure"),
     Output("fig-risk",         "figure"),
@@ -197,17 +277,18 @@ app.layout = dbc.Container(fluid=True,
     Input("tick",              "n_intervals"),
 )
 def refresh(_n):
-    deals  = load_deals()
-    ts     = f"Updated {datetime.now().strftime('%H:%M:%S')}"
-    active = [d for d in deals if d.get("status") == "active"]
-    pos_ev = [d for d in active if (d.get("ev_annualized_pct") or 0) > 0]
+    deals   = load_deals()
+    signals = build_signals_section(load_alerts())
+    ts      = f"Updated {datetime.now().strftime('%H:%M:%S')}"
+    active  = [d for d in deals if d.get("status") == "active"]
+    pos_ev  = [d for d in active if (d.get("ev_annualized_pct") or 0) > 0]
 
     if not deals:
         empty = html.P("Run deal_scraper.py to populate deals.",
                        style={"color": GREY, "fontStyle": "italic"})
         ef    = empty_fig()
         kpis  = [kpi("Status", "No data", AMBER)]
-        return kpis, ef, ef, ef, empty, empty, ts
+        return kpis, signals, ef, ef, ef, empty, empty, ts
 
     # ── KPIs ─────────────────────────────────────────────────────────────────
     avg_ev  = np.mean([d["ev_annualized_pct"] for d in pos_ev]) if pos_ev else 0
@@ -286,7 +367,7 @@ def refresh(_n):
     # ── Deals table ───────────────────────────────────────────────────────────
     deals_div = build_deals_table(active, deals)
 
-    return kpis, fig_ev, fig_spread, fig_risk, portfolio_div, deals_div, ts
+    return kpis, signals, fig_ev, fig_spread, fig_risk, portfolio_div, deals_div, ts
 
 
 def build_portfolio_card(portfolio: dict) -> html.Div:

@@ -44,7 +44,31 @@ Holding period: ~3 months  →  annualised ≈ 16%
 | File | Description |
 |------|-------------|
 | `deal_scraper.py` | Full pipeline: EDGAR scrape → price enrich → EV calculation → portfolio sizing |
-| `dashboard.py` | Real-time Dash dashboard — deal table, EV distribution, spread vs p(close) scatter |
+| `signals.py` | **Buy/sell signal engine** — tracks positions over time, emits actionable alerts |
+| `dashboard.py` | Real-time Dash dashboard — signal feed, deal table, EV distribution, risk flags |
+
+---
+
+## Signal engine (`signals.py`)
+
+The scanner is passive; the signal engine makes it **actionable**. It tracks a
+paper book across runs and emits one signal per name:
+
+| Signal | When |
+|--------|------|
+| 🟢 **BUY** | New active deal, EV ≥ 1%, p(close) ≥ 80%, spread 1–12%, not hostile |
+| 🔴 **SELL** | Deal break, spread blow-out, new risk flag, p(close) drop, EV gone negative, spread captured (take profit), or time stop |
+| 🟡 **WATCH** | Open position with a modestly widening spread — rising risk, not yet a sell |
+| ⚪ **HOLD** | Open position still on track |
+
+Each SELL carries the **reason** and the realised P&L. Run it periodically
+(e.g. daily via cron) for a rules-based "buy this one now / sell that one now"
+feed — a systematic version of an arb desk's morning checklist.
+
+```bash
+python3 signals.py --refresh --capital 100000   # scan + signal
+python3 signals.py --reset                       # clear the paper book
+```
 
 ---
 
