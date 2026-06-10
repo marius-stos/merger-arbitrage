@@ -6,7 +6,7 @@ Real-time deal scanner dashboard. Reads output/deals.json and auto-refreshes eve
 Run:
     python3 deal_scraper.py --refresh   # populate deals first
     python3 dashboard.py                # then launch dashboard
-    # → http://127.0.0.1:8051
+    # → http://127.0.0.1:8054
 """
 
 import json
@@ -402,4 +402,4 @@ def build_deals_table(active: list[dict], all_deals: list[dict]) -> html.Div:
 
 if __name__ == "__main__":
     import os
-    app.run(host="0.0.0.0", port=int(os.environ.get("DASH_PORT", 8051)), debug=False)
+    app.run(host="0.0.0.0", port=int(os.environ.get("DASH_PORT", 8054)), debug=False)

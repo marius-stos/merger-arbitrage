@@ -61,6 +61,12 @@ python3 deal_scraper.py --days 60 --capital 100000
 
 **Output:** `output/deals.json` with all active deals, spreads, annualised returns and risk flags.
 
+**Launch dashboard:**
+```bash
+python3 dashboard.py
+# → http://127.0.0.1:8054
+```
+
 ---
 
 ## Expected returns
